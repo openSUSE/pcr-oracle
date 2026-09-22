@@ -536,43 +536,10 @@ map_file_to_shim_event(struct efi_bsa_event *evspec, tpm_event_log_scan_ctx_t *c
 	return true;
 }
 
-static bool
-synthesize_shim_extra_events(tpm_event_t *ev, struct efi_bsa_event *evspec, tpm_event_log_scan_ctx_t *ctx)
+static void
+synthesize_shim_extra_events_from_list(tpm_event_t *inject_after, file_list_t *list, tpm_event_log_scan_ctx_t *ctx)
 {
-	file_list_t *list, *cur;
-	tpm_event_t *inject_after = ev;
-	tpm_event_t *auth_ev;
-
-	auth_ev = get_previous_authority_event(ev);
-
-	/* Retroactively skip the corresponding PCR 7 event */
-	if (auth_ev)
-		auth_ev->rehash_strategy = EVENT_STRATEGY_NO_ACTION;
-
-	/* Save the original event data payload as a template for synthetic events */
-	if (!ctx->shim_event_data_template && ev->event_data && ev->event_size > 0) {
-		ctx->shim_event_data_template = malloc(ev->event_size);
-		if (ctx->shim_event_data_template == NULL) {
-			error("Failed to allocate memory for shim event template\n");
-			return false;
-		}
-
-		memcpy(ctx->shim_event_data_template, ev->event_data, ev->event_size);
-		ctx->shim_event_data_size = ev->event_size;
-	}
-
-	if (ctx->skip_original_shim_events)
-		goto out;
-
-	list = __shim_extra_files_init(evspec);
-	if (list == NULL) {
-		debug("No shim extra files found on disk; skipping shim extra events\n");
-		ctx->skip_original_shim_events = true;
-		goto out;
-	}
-
-	ctx->shim_extra.head = list;
-	cur = list;
+	file_list_t *cur = list;
 
 	while (cur != NULL) {
 		buffer_t *img_data;
@@ -611,6 +578,45 @@ synthesize_shim_extra_events(tpm_event_t *ev, struct efi_bsa_event *evspec, tpm_
 		pecoff_image_info_free(img_info);
 		cur = cur->next;
 	}
+}
+
+static bool
+synthesize_shim_extra_events(tpm_event_t *ev, struct efi_bsa_event *evspec, tpm_event_log_scan_ctx_t *ctx)
+{
+	file_list_t *list;
+	tpm_event_t *auth_ev;
+
+	auth_ev = get_previous_authority_event(ev);
+
+	/* Retroactively skip the corresponding PCR 7 event */
+	if (auth_ev)
+		auth_ev->rehash_strategy = EVENT_STRATEGY_NO_ACTION;
+
+	/* Save the original event data payload as a template for synthetic events */
+	if (!ctx->shim_event_data_template && ev->event_data && ev->event_size > 0) {
+		ctx->shim_event_data_template = malloc(ev->event_size);
+		if (ctx->shim_event_data_template == NULL) {
+			error("Failed to allocate memory for shim event template\n");
+			return false;
+		}
+
+		memcpy(ctx->shim_event_data_template, ev->event_data, ev->event_size);
+		ctx->shim_event_data_size = ev->event_size;
+	}
+
+	if (ctx->skip_original_shim_events)
+		goto out;
+
+	list = __shim_extra_files_init(evspec);
+	if (list == NULL) {
+		debug("No shim extra files found on disk; skipping shim extra events\n");
+		ctx->skip_original_shim_events = true;
+		goto out;
+	}
+
+	ctx->shim_extra.head = list;
+
+	synthesize_shim_extra_events_from_list(ev, list, ctx);
 
 	/* All shim extra file events are synthesized. Skip the original events
 	 * from shim. */
@@ -620,6 +626,27 @@ out:
 	/* Mark the original PCR 4 event as NO ACTION to skip it */
 	ev->rehash_strategy = EVENT_STRATEGY_NO_ACTION;
 	return true;
+}
+
+static void
+synthesize_shim_extra_events_for_shim(tpm_event_t *ev, struct efi_bsa_event *evspec, tpm_event_log_scan_ctx_t *ctx)
+{
+	file_list_t *list;
+
+	if (ctx->skip_original_shim_events)
+		return;
+
+	list = __shim_extra_files_init(evspec);
+	if (list == NULL) {
+		debug("No shim extra files found on disk to synthesize\n");
+		return;
+	}
+
+	ctx->shim_extra.head = list;
+
+	synthesize_shim_extra_events_from_list(ev, list, ctx);
+
+	ctx->skip_original_shim_events = true;
 }
 
 static bool
@@ -737,6 +764,13 @@ __tpm_event_parse_efi_bsa(tpm_event_t *ev, tpm_parsed_event_t *parsed, buffer_t 
 	/* Deduplicate PCR 7 Authority event for the main bootloader, e.g. grub2 */
 	if (is_shim == false)
 		return deduplicate_main_authority_event(ev, evspec, ctx);
+
+	/* Before completing shim event processing, proactively synthesize TPM
+	 * events for newly installed shim extra files not yet recorded in the
+	 * event log */
+	if (ctx->disable_synthesis == false)
+		synthesize_shim_extra_events_for_shim(ev, evspec, ctx);
+
 	return true;
 }
 
