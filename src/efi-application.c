@@ -516,7 +516,7 @@ map_file_to_shim_event(struct efi_bsa_event *evspec, tpm_event_log_scan_ctx_t *c
 	if (ctx->shim_extra.head == NULL) {
 		file_list_t *list = __shim_extra_files_init(evspec);
 		if (list == NULL) {
-			error("Failed to get shim extra file list\n");
+			debug("Failed to get shim extra file list\n");
 			return false;
 		}
 		ctx->shim_extra.head = list;
@@ -524,7 +524,7 @@ map_file_to_shim_event(struct efi_bsa_event *evspec, tpm_event_log_scan_ctx_t *c
 	}
 
 	if (ctx->shim_extra.cur == NULL) {
-		error("Failed to locate shim extra file\n");
+		debug("Failed to locate shim extra file\n");
 		return false;
 	}
 
@@ -566,8 +566,9 @@ synthesize_shim_extra_events(tpm_event_t *ev, struct efi_bsa_event *evspec, tpm_
 
 	list = __shim_extra_files_init(evspec);
 	if (list == NULL) {
-		error("Failed to get shim extra file list\n");
-		return false;
+		debug("No shim extra files found on disk; skipping shim extra events\n");
+		ctx->skip_original_shim_events = true;
+		goto out;
 	}
 
 	ctx->shim_extra.head = list;
@@ -717,8 +718,10 @@ __tpm_event_parse_efi_bsa(tpm_event_t *ev, tpm_parsed_event_t *parsed, buffer_t 
 
 		/* The event synthesis is disabled. Try to find the real file name
 		 * for this shim extra file event. */
-		if (!map_file_to_shim_event(evspec, ctx))
-			return false;
+		if (!map_file_to_shim_event(evspec, ctx)) {
+			debug("Failed to map shim extra file; skipping event\n");
+			ev->rehash_strategy = EVENT_STRATEGY_NO_ACTION;
+		}
 	}
 
 	if (!evspec->efi_application)
