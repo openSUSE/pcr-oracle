@@ -666,7 +666,7 @@ bool
 __tpm_event_parse_efi_bsa(tpm_event_t *ev, tpm_parsed_event_t *parsed, buffer_t *bp, tpm_event_log_scan_ctx_t *ctx)
 {
 	struct efi_bsa_event *evspec = &parsed->efi_bsa_event;
-	size_t device_path_len;
+	uint64_t device_path_len;
 	buffer_t path_buf;
 	bool is_fullpath = false;
 	bool is_shim = false;
@@ -676,10 +676,13 @@ __tpm_event_parse_efi_bsa(tpm_event_t *ev, tpm_parsed_event_t *parsed, buffer_t 
 	parsed->describe = __tpm_event_efi_bsa_describe;
 	parsed->rehash = __tpm_event_efi_bsa_rehash;
 
+	/* All the members of UEFI_IMAGE_LOAD_EVENT are UINT64, independently
+	 * of the word size of the machine we are running on. */
 	if (!buffer_get_u64le(bp, &evspec->image_location)
-	 || !buffer_get_size(bp, &evspec->image_length)
-	 || !buffer_get_size(bp, &evspec->image_lt_address)
-	 || !buffer_get_size(bp, &device_path_len)
+	 || !buffer_get_u64le(bp, &evspec->image_length)
+	 || !buffer_get_u64le(bp, &evspec->image_lt_address)
+	 || !buffer_get_u64le(bp, &device_path_len)
+	 || device_path_len > buffer_available(bp)
 	 || !buffer_get_buffer(bp, device_path_len, &path_buf))
 		return false;
 

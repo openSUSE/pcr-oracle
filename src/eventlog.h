@@ -270,8 +270,8 @@ typedef struct tpm_parsed_event {
 
 		struct efi_bsa_event {
 			uint64_t	image_location;
-			size_t		image_length;
-			size_t		image_lt_address;
+			uint64_t	image_length;
+			uint64_t	image_lt_address;
 
 			efi_device_path_t device_path;
 
