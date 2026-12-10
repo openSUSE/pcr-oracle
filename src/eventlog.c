@@ -659,8 +659,11 @@ __tpm_event_grub_file_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *pa
 	if (evspec->device == NULL || !strcmp(evspec->device, "crypto0")
 	   || !strncmp(evspec->device, "cryptouuid", strlen("cryptouuid"))
 	   || !strncmp("/boot/", evspec->path, 6)) {
-		debug("  assuming the file resides on system partition\n");
-		md = runtime_digest_rootfs_file(ctx->algo, evspec->path);
+		if (access(evspec->path, F_OK) < 0) {
+			debug("  assuming the file resides on EFI boot partition\n");
+			md = runtime_digest_efi_file(ctx->algo, evspec->path);
+		} else
+			md = runtime_digest_rootfs_file(ctx->algo, evspec->path);
 	} else {
 		if (sdb_is_boot_entry(evspec->path) && ctx->boot_entry_path) {
 			debug("  getting different boot entry file from EFI boot partition: %s\n",
@@ -681,6 +684,9 @@ __tpm_event_grub_file_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *pa
 			md = runtime_digest_efi_file(ctx->algo, evspec->path);
 		}
 	}
+
+	if (md != NULL && evspec->path != NULL && strstr(evspec->path, "initrd") != NULL)
+		ctx->grub_initrd_digest = md;
 
 	return md;
 }
@@ -1036,8 +1042,11 @@ __tpm_event_tag_initrd_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *p
 	const uapi_boot_entry_t *boot_entry = ctx->boot_entry;
 
 	/* If no --next-kernel option was given, do not rehash anything */
-	if (boot_entry == NULL)
+	if (boot_entry == NULL) {
+		if (ctx->grub_initrd_digest != NULL)
+			return ctx->grub_initrd_digest;
 		return tpm_event_get_digest(ev, ctx->algo);
+	}
 
 	if (!boot_entry->initrd_path) {
 		/* Can this happen eg when going from a split kernel to a unified kernel? */

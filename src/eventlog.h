@@ -236,6 +236,9 @@ typedef struct tpm_event_log_rehash_ctx {
 	char *			boot_entry_path;
 	uapi_boot_entry_t *	boot_entry;
 
+	/* This get set when grub is used */
+	const tpm_evdigest_t *grub_initrd_digest;
+
 	buffer_t *		sbatlevel;
 } tpm_event_log_rehash_ctx_t;
 

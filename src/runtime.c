@@ -266,6 +266,8 @@ runtime_digest_efi_file(const tpm_algo_info_t *algo, const char *path)
 	 * The caller should know from the previous EFI BSA event for eg grub.efi
 	 * which partition is the ESP that was used. */
 	snprintf(esp_path, sizeof(esp_path), "/boot/efi%s", path);
+	if (access(esp_path, F_OK) < 0)
+		snprintf(esp_path, sizeof(esp_path), "/boot%s", path);
 	md = digest_from_file(algo, esp_path, 0);
 	if (md && testcase_recording)
 		testcase_record_efi_digest(testcase_recording, path, md);
