@@ -560,14 +560,12 @@ testcase_record_digest(testcase_t *tc, const char *klass, const char *path, cons
 }
 
 static const tpm_evdigest_t *
-testcase_playback_digest(testcase_t *tc, const char *klass, const char *path, const tpm_algo_info_t *algo)
+testcase_lookup_digest(testcase_t *tc, const char *klass, const char *path, const tpm_algo_info_t *algo)
 {
 	FILE *fp = testcase_hash_log_open(tc, "r");
 	const char *algo_name = algo->openssl_name;
 	static tpm_evdigest_t md;
 	char linebuf[256];
-
-	path = canon_path(path);
 
 	while (fgets(linebuf, sizeof(linebuf), fp) != NULL) {
 		char *words[16], *word;
@@ -598,6 +596,35 @@ testcase_playback_digest(testcase_t *tc, const char *klass, const char *path, co
 			continue;
 		}
 		return &md;
+	}
+
+	return NULL;
+}
+
+static const tpm_evdigest_t *
+testcase_playback_digest(testcase_t *tc, const char *klass, const char *path, const tpm_algo_info_t *algo)
+{
+	const tpm_evdigest_t *found;
+	static tpm_evdigest_t md;
+	char alt_path[PATH_MAX];
+
+	path = canon_path(path);
+
+	found = testcase_lookup_digest(tc, klass, path, algo);
+	if (found)
+		return found;
+
+	/* runtime_digest_rootfs_file() may have recorded the file as /boot/<path>
+	 * (or looked it up without the /boot prefix); try the alternate form. */
+	if (!strcmp(klass, "rootfs")) {
+		if (!strncmp(path, "/boot/", 6))
+			snprintf(alt_path, sizeof(alt_path), "%s", path + 5);
+		else
+			snprintf(alt_path, sizeof(alt_path), "/boot%s", path);
+
+		found = testcase_lookup_digest(tc, klass, alt_path, algo);
+		if (found)
+			return found;
 	}
 
 	/* fallback - return all zeros */

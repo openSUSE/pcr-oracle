@@ -277,10 +277,16 @@ const tpm_evdigest_t *
 runtime_digest_rootfs_file(const tpm_algo_info_t *algo, const char *path)
 {
 	const tpm_evdigest_t *md;
+	char boot_path[PATH_MAX];
 
 	if (testcase_playback)
 		return testcase_playback_rootfs_digest(testcase_playback, path, algo);
 
+	if (access(path, F_OK) < 0 && strncmp(path, "/boot/", 6) != 0) {
+		snprintf(boot_path, sizeof(boot_path), "/boot%s", path);
+		if (access(boot_path, F_OK) == 0)
+			path = boot_path;
+	}
 	md = digest_from_file(algo, path, 0);
 	if (md && testcase_recording)
 		testcase_record_rootfs_digest(testcase_recording, path, md);
