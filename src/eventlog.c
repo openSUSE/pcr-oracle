@@ -1084,6 +1084,9 @@ __tpm_event_parse_tag(tpm_event_t *ev, tpm_parsed_event_t *parsed, buffer_t *bp)
 		parsed->rehash = __tpm_event_tag_initrd_rehash;
 		parsed->describe = __tpm_event_tag_initrd_describe;
 	} else
+	if (ev->pcr_index == 2 && evspec->event_id == 0x00000007) {
+		ev->rehash_strategy = EVENT_STRATEGY_COPY;
+	} else
 		return false;
 
 	return true;
@@ -1100,6 +1103,12 @@ __tpm_event_parse_ipl(tpm_event_t *ev, tpm_parsed_event_t *parsed, buffer_t *bp)
 	/* An empty IPL is okay - some firmwares generated these, it seems. At least
 	 * my old thinkpad's firmware does this (but that machine has a TPMv1 chip). */
 	if (len == 0 || *value == '\0') {
+		ev->rehash_strategy = EVENT_STRATEGY_COPY;
+		return true;
+	}
+
+	/* Handle firmware MBR measurement on PCR 4 (3 bytes without NUL terminator) */
+	if (ev->pcr_index == 4 && len == 3 && !memcmp(value, "MBR", 3)) {
 		ev->rehash_strategy = EVENT_STRATEGY_COPY;
 		return true;
 	}
