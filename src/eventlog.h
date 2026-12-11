@@ -108,6 +108,8 @@ enum {
 	/* kernel */
 	LOAD_OPTIONS_EVENT_TAG_ID	     = 0x8F3B22ED,
 	INITRD_EVENT_TAG_ID		     = 0x8F3B22EC,
+	/* legacy BIOS */
+	OPTION_ROM_EXECUTE_EVENT_TAG_ID       = 0x00000007,
 };
 
 #define EFI_DEVICE_PATH_MAX		16
