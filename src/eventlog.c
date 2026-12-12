@@ -682,6 +682,11 @@ __tpm_event_grub_file_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *pa
 		}
 	}
 
+	if (md != NULL && evspec->path != NULL && strstr(evspec->path, "initrd") != NULL) {
+		ctx->grub_initrd_digest = *md;
+		ctx->have_grub_initrd_digest = true;
+	}
+
 	return md;
 }
 
@@ -1036,8 +1041,11 @@ __tpm_event_tag_initrd_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *p
 	const uapi_boot_entry_t *boot_entry = ctx->boot_entry;
 
 	/* If no --next-kernel option was given, do not rehash anything */
-	if (boot_entry == NULL)
+	if (boot_entry == NULL) {
+		if (ctx->have_grub_initrd_digest)
+			return &ctx->grub_initrd_digest;
 		return tpm_event_get_digest(ev, ctx->algo);
+	}
 
 	if (!boot_entry->initrd_path) {
 		/* Can this happen eg when going from a split kernel to a unified kernel? */
