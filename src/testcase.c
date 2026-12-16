@@ -42,9 +42,12 @@ struct testcase {
 	char *			partition_directory;
 	char *			disk_directory;
 	char *			hash_log;
+	char *			access_log;
 	char *			prep_partition;
 
 	FILE *			hash_log_fp;
+	FILE *			access_log_fp;
+	bool			access_log_missing;
 };
 
 struct testcase_block_dev {
@@ -260,6 +263,7 @@ testcase_alloc(const char *dirpath)
 	tc->partition_directory = testcase_make_subdir(tc, "partitions");
 	tc->disk_directory = testcase_make_subdir(tc, "disks");
 	tc->hash_log = testcase_make_file(tc, "hash.log");
+	tc->access_log = testcase_make_file(tc, "access.log");
 
 	return tc;
 }
@@ -274,13 +278,81 @@ testcase_free(testcase_t *tc)
 	drop_string(&tc->partition_directory);
 	drop_string(&tc->disk_directory);
 	drop_string(&tc->hash_log);
+	drop_string(&tc->access_log);
 
 	if (tc->hash_log_fp != NULL) {
 		fclose(tc->hash_log_fp);
 		tc->hash_log_fp = NULL;
 	}
+	if (tc->access_log_fp != NULL) {
+		fclose(tc->access_log_fp);
+		tc->access_log_fp = NULL;
+	}
 
 	free(tc);
+}
+
+void
+testcase_record_access(testcase_t *tc, const char *path, int mode, int result, int error)
+{
+	size_t path_len = strlen(path);
+
+	if (tc->access_log_fp == NULL) {
+		tc->access_log_fp = fopen(tc->access_log, "w");
+		if (tc->access_log_fp == NULL)
+			fatal("Unable to open %s: %m\n", tc->access_log);
+	}
+
+	if (fprintf(tc->access_log_fp, "%d %d %d %zu\n", mode, result, error, path_len) < 0
+	    || fwrite(path, 1, path_len, tc->access_log_fp) != path_len
+	    || fputc('\n', tc->access_log_fp) == EOF)
+		fatal("Unable to record access to %s: %m\n", path);
+}
+
+bool
+testcase_playback_access(testcase_t *tc, const char *path, int mode, int *result, int *error)
+{
+	char recorded_path[PATH_MAX + 1];
+	size_t path_len;
+	int recorded_mode, recorded_result, recorded_error, separator;
+	int fields;
+
+	if (tc->access_log_missing)
+		return false;
+
+	if (tc->access_log_fp == NULL) {
+		tc->access_log_fp = fopen(tc->access_log, "r");
+		if (tc->access_log_fp == NULL) {
+			if (errno == ENOENT) {
+				tc->access_log_missing = true;
+				return false;
+			}
+			fatal("Unable to open %s: %m\n", tc->access_log);
+		}
+	}
+
+	rewind(tc->access_log_fp);
+	while ((fields = fscanf(tc->access_log_fp, "%d %d %d %zu", &recorded_mode,
+				&recorded_result, &recorded_error, &path_len)) != EOF) {
+		if (fields != 4
+		    || (separator = fgetc(tc->access_log_fp)) != '\n'
+		    || path_len > PATH_MAX
+		    || fread(recorded_path, 1, path_len, tc->access_log_fp) != path_len
+		    || fgetc(tc->access_log_fp) != '\n')
+			fatal("Invalid access record in %s\n", tc->access_log);
+		recorded_path[path_len] = '\0';
+
+		if (recorded_mode == mode && strcmp(recorded_path, path) == 0) {
+			if (recorded_result != 0 && recorded_result != -1)
+				fatal("Invalid access result in %s\n", tc->access_log);
+			*result = recorded_result;
+			*error = recorded_error;
+			return true;
+		}
+	}
+
+	fatal("No access record for %s (mode %d) in %s\n", path, mode, tc->access_log);
+	return false;
 }
 
 void
