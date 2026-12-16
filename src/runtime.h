@@ -34,6 +34,7 @@ extern void		file_locator_free(file_locator_t *);
 extern const char *	file_locator_get_full_path(const file_locator_t *);
 extern int		runtime_open_eventlog(const char *override_path);
 extern int		runtime_open_ima_measurements(void);
+extern int		runtime_access(const char *pathname, int mode);
 extern buffer_t *	runtime_read_file(const char *pathname, int flags);
 extern bool		runtime_write_file(const char *pathname, buffer_t *);
 extern buffer_t *	runtime_read_efi_variable(const char *var_name);

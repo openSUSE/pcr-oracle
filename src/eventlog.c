@@ -659,7 +659,7 @@ __tpm_event_grub_file_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *pa
 	if (evspec->device == NULL || !strcmp(evspec->device, "crypto0")
 	   || !strncmp(evspec->device, "cryptouuid", strlen("cryptouuid"))
 	   || !strncmp("/boot/", evspec->path, 6)) {
-		if (access(evspec->path, F_OK) < 0) {
+		if (runtime_access(evspec->path, F_OK) < 0) {
 			debug("  assuming the file resides on EFI boot partition\n");
 			md = runtime_digest_efi_file(ctx->algo, evspec->path);
 		} else {

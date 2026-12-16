@@ -235,6 +235,27 @@ runtime_open_ima_measurements(void)
 	return runtime_open_sysfs_file(ima_path, "ima_measurements");
 }
 
+int
+runtime_access(const char *path, int mode)
+{
+	int result, error;
+
+	if (testcase_playback) {
+		if (testcase_playback_access(testcase_playback, path, mode, &result, &error)) {
+			if (result < 0)
+				errno = error;
+			return result;
+		}
+	}
+
+	result = access(path, mode);
+	error = errno;
+	if (testcase_recording)
+		testcase_record_access(testcase_recording, path, mode, result, error);
+	errno = error;
+	return result;
+}
+
 buffer_t *
 runtime_read_file(const char *path, int flags)
 {
@@ -266,7 +287,7 @@ runtime_digest_efi_file(const tpm_algo_info_t *algo, const char *path)
 	 * The caller should know from the previous EFI BSA event for eg grub.efi
 	 * which partition is the ESP that was used. */
 	snprintf(esp_path, sizeof(esp_path), "/boot/efi%s", path);
-	if (access(esp_path, F_OK) < 0)
+	if (runtime_access(esp_path, F_OK) < 0)
 		snprintf(esp_path, sizeof(esp_path), "/boot%s", path);
 	md = digest_from_file(algo, esp_path, 0);
 	if (md && testcase_recording)
