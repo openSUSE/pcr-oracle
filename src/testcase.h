@@ -48,6 +48,7 @@ extern int			testcase_playback_block_dev(testcase_t *, const char *dev_path);
 extern void			testcase_record_rootfs_digest(testcase_t *, const char *path, const tpm_evdigest_t *md);
 extern const tpm_evdigest_t *	testcase_playback_rootfs_digest(testcase_t *, const char *path, const tpm_algo_info_t *algo);
 extern void			testcase_record_efi_digest(testcase_t *, const char *path, const tpm_evdigest_t *md);
+extern bool			testcase_playback_has_efi_digest(testcase_t *, const char *path);
 extern const tpm_evdigest_t *	testcase_playback_efi_digest(testcase_t *, const char *path, const tpm_algo_info_t *algo);
 extern void			testcase_record_prep_partition(testcase_t *, const char *path);
 extern char *			testcase_playback_prep_partition(testcase_t *);
