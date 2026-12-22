@@ -647,6 +647,33 @@ testcase_playback_rootfs_digest(testcase_t *tc, const char *path, const tpm_algo
 	return testcase_playback_digest(tc, "rootfs", path, algo);
 }
 
+bool
+testcase_playback_has_efi_digest(testcase_t *tc, const char *path)
+{
+	FILE *fp = testcase_hash_log_open(tc, "r");
+	char linebuf[256];
+
+	path = canon_path(path);
+
+	while (fgets(linebuf, sizeof(linebuf), fp) != NULL) {
+		char *words[16], *word;
+		unsigned int nwords = 0;
+
+		linebuf[strcspn(linebuf, "\r\n")] = '\0';
+
+		word = strtok(linebuf, ": ");
+		while (word && nwords < 16) {
+			words[nwords++] = word;
+			word = strtok(NULL, " ");
+		}
+
+		if (nwords == 4 && !strcmp(words[2], "efi") && !strcmp(words[3], path))
+			return true;
+	}
+
+	return false;
+}
+
 void
 testcase_record_efi_digest(testcase_t *tc, const char *path, const tpm_evdigest_t *md)
 {

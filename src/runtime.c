@@ -253,6 +253,18 @@ runtime_read_efi_variable(const char *var_name)
 	return __system_read_efi_variable(var_name);
 }
 
+bool
+runtime_efi_file_exists(const char *path)
+{
+	char esp_path[PATH_MAX];
+
+	if (testcase_playback)
+		return testcase_playback_has_efi_digest(testcase_playback, path);
+
+	snprintf(esp_path, sizeof(esp_path), "/boot/efi%s", path);
+	return access(esp_path, F_OK) == 0;
+}
+
 const tpm_evdigest_t *
 runtime_digest_efi_file(const tpm_algo_info_t *algo, const char *path)
 {

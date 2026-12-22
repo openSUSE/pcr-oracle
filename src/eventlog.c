@@ -676,9 +676,14 @@ __tpm_event_grub_file_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *pa
 			debug("  getting different initrd from EFI boot partition: %s\n",
 			      ctx->boot_entry->initrd_path);
 			md = runtime_digest_efi_file(ctx->algo, ctx->boot_entry->initrd_path);
-		} else {
+		} else
+		if (runtime_efi_file_exists(evspec->path)) {
 			debug("  assuming the file resides on EFI boot partition\n");
 			md = runtime_digest_efi_file(ctx->algo, evspec->path);
+		} else {
+			/* GRUB may load the file from a separate /boot partition */
+			debug("  not found on EFI boot partition, assuming it resides on /boot\n");
+			md = runtime_digest_rootfs_file(ctx->algo, evspec->path);
 		}
 	}
 
