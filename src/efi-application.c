@@ -916,6 +916,35 @@ __is_shim_extra_file(const tpm_event_t *ev, const struct efi_bsa_event *evspec, 
 	return true;
 }
 
+/*
+ * The event for the kernel loaded by grub has no device path. When we predicted
+ * that grub boots a different kernel, measure that instead.
+ */
+static const tpm_evdigest_t *
+__efi_application_rehash_grub_kernel(tpm_event_log_rehash_ctx_t *ctx)
+{
+	struct efi_bsa_event evspec;
+	const tpm_evdigest_t *md;
+	buffer_t *img_data;
+
+	debug("Measuring kernel image %s\n", ctx->grub_kernel_path);
+	if (!(img_data = runtime_read_boot_file(ctx->grub_kernel_path))) {
+		error("Unable to read kernel image %s\n", ctx->grub_kernel_path);
+		return NULL;
+	}
+
+	memset(&evspec, 0, sizeof(evspec));
+	/* if successful, this takes ownership of img_data */
+	if (!(evspec.img_info = pecoff_inspect(img_data, ctx->grub_kernel_path))) {
+		buffer_free(img_data);
+		return NULL;
+	}
+
+	md = __efi_application_rehash_direct(&evspec, ctx);
+	pecoff_image_info_free(evspec.img_info);
+	return md;
+}
+
 static const tpm_evdigest_t *
 __tpm_event_efi_bsa_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *parsed, tpm_event_log_rehash_ctx_t *ctx)
 {
@@ -923,6 +952,9 @@ __tpm_event_efi_bsa_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *pars
 	const char *new_application;
 	struct efi_bsa_event evspec_clone;
 	buffer_t *sbatlevel;
+
+	if (ev == ctx->grub_kernel_event && ctx->grub_kernel_path != NULL)
+		return __efi_application_rehash_grub_kernel(ctx);
 
 	/* Some BSA events do not refer to files, but to some data blobs residing somewhere on a device.
 	 * We're not yet prepared to handle these, so we hope the user doesn't mess with them, and

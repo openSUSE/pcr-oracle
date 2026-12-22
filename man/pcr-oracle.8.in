@@ -236,6 +236,24 @@ Variable events, it will consult the \fIcurrent\fP value of a EFI variable and
 rehash it. The same holds for EFI Boot Service Application events for grub2 or
 shim; or for EFI GPT events.
 .P
+When the event log shows grub2 booting a menu entry, \fBpcr-oracle\fP also reads the
+current \fIgrub.cfg\fP and \fIgrubenv\fP from the boot partition (usually mounted on
+\fI/boot\fP), and predicts that the \fIdefault\fP menu entry will be booted next.
+This covers a kernel update or a changed initrd: the menu entries, the kernel and
+initrd that grub loads, and the kernel command line are all taken from the current
+configuration. The default is chosen the way grub does it, from the
+\fBsaved_entry\fP and \fBnext_entry\fP variables, or from a literal \fBset default\fP
+command. This only works for files written by \fBgrub-mkconfig\fP, where the
+default entry is a top-level menu entry that does not use variables in its
+\fBsearch\fP, \fBecho\fP, \fBlinux\fP and \fBinitrd\fP commands. These commands may
+be inside an \fBif\fP block, as \fBgrub-mkconfig\fP writes them when the root device
+needs search hints (for example with an encrypted disk). In that case
+\fBpcr-oracle\fP uses the branch that matches what the event log shows, and gives up
+if that is not clear. Nested conditions are not supported. Otherwise,
+\fBpcr-oracle\fP prints a warning and keeps the values from the event log. This
+is not done if \fB--next-kernel\fP is given, or if processing stops before grub
+starts the kernel (see \fB--stop-event\fP).
+.P
 In the example above, \fBpcr-oracle\fP will print the predicted values to standard
 output. If you want to process these values with a tool from the tpm2.0-tools
 package, you may prefer binary output, which you can select by invoking the

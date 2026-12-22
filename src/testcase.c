@@ -41,6 +41,7 @@ struct testcase {
 	char *			gpt_directory;
 	char *			partition_directory;
 	char *			disk_directory;
+	char *			boot_directory;
 	char *			hash_log;
 	char *			prep_partition;
 
@@ -259,6 +260,7 @@ testcase_alloc(const char *dirpath)
 	tc->gpt_directory = testcase_make_subdir(tc, "gpts");
 	tc->partition_directory = testcase_make_subdir(tc, "partitions");
 	tc->disk_directory = testcase_make_subdir(tc, "disks");
+	tc->boot_directory = testcase_make_subdir(tc, "boot");
 	tc->hash_log = testcase_make_file(tc, "hash.log");
 
 	return tc;
@@ -273,6 +275,7 @@ testcase_free(testcase_t *tc)
 	drop_string(&tc->gpt_directory);
 	drop_string(&tc->partition_directory);
 	drop_string(&tc->disk_directory);
+	drop_string(&tc->boot_directory);
 	drop_string(&tc->hash_log);
 
 	if (tc->hash_log_fp != NULL) {
@@ -380,6 +383,22 @@ testcase_playback_efi_directory(testcase_t *tc, const char *partition, const cha
 
 	snprintf(path, sizeof(path), "%s/%s/.dir_list", partition, directory);
 	return __testcase_read_file(tc->bsa_directory, path, RUNTIME_MISSING_FILE_OKAY);
+}
+
+void
+testcase_record_boot_file(testcase_t *tc, const char *path, const buffer_t *data)
+{
+	while (*path == '/')
+		++path;
+	testcase_write_file(tc->boot_directory, path, data);
+}
+
+buffer_t *
+testcase_playback_boot_file(testcase_t *tc, const char *path)
+{
+	while (*path == '/')
+		++path;
+	return __testcase_read_file(tc->boot_directory, path, RUNTIME_MISSING_FILE_OKAY);
 }
 
 void

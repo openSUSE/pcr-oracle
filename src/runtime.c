@@ -332,6 +332,38 @@ runtime_read_efi_application(const char *partition, const char *application)
 	return result;
 }
 
+/*
+ * Read a file that grub loads from its boot partition (grub.cfg, kernel, ...).
+ * The path is relative to that partition, which is usually mounted on /boot.
+ */
+buffer_t *
+runtime_read_boot_file(const char *path)
+{
+	static const char *prefixes[] = { "/boot", "", "/boot/efi", NULL };
+	char fullpath[PATH_MAX];
+	buffer_t *result = NULL;
+	unsigned int i;
+
+	if (path[0] != '/' || strstr(path, "/../") != NULL)
+		return NULL;
+
+	if (testcase_playback)
+		return testcase_playback_boot_file(testcase_playback, path);
+
+	for (i = 0; prefixes[i] != NULL; ++i) {
+		snprintf(fullpath, sizeof(fullpath), "%s%s", prefixes[i], path);
+		if (access(fullpath, R_OK) == 0) {
+			result = runtime_read_file(fullpath, 0);
+			break;
+		}
+	}
+
+	if (result && testcase_recording)
+		testcase_record_boot_file(testcase_recording, path, result);
+
+	return result;
+}
+
 buffer_t *
 runtime_read_efi_directory(const char *partition, const char *directory)
 {

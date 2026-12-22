@@ -243,6 +243,11 @@ typedef struct tpm_event_log_rehash_ctx {
 	tpm_evdigest_t	grub_initrd_digest;
 	bool			have_grub_initrd_digest;
 
+	/* Set when we predict that grub boots a different kernel than the last time */
+	const tpm_event_t *	grub_kernel_event;
+	char *			grub_kernel_path;
+	char *			grub_cmdline;
+
 	buffer_t *		sbatlevel;
 } tpm_event_log_rehash_ctx_t;
 
