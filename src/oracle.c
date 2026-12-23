@@ -36,6 +36,7 @@
 #include "rsa.h"
 #include "store.h"
 #include "testcase.h"
+#include "grub-boot.h"
 #include "sd-boot.h"
 
 enum {
@@ -782,6 +783,9 @@ predictor_update_eventlog(struct predictor *pred)
 		assign_string(&rehash_ctx.boot_entry_path, boot_entry_path);
 		if (!(rehash_ctx.boot_entry = sdb_identify_boot_entry(pred->boot_entry_id)))
 			fatal("unable to identify next kernel \"%s\"\n", pred->boot_entry_id);
+	} else {
+		/* Without --next-kernel, predict a grub boot of the default menu entry */
+		grub_predict_default_boot(pred->event_log, stop_event, &rehash_ctx);
 	}
 
 	for (ev = pred->event_log; ev; ev = ev->next) {

@@ -30,6 +30,7 @@ extern void			testcase_free(testcase_t *);
 extern void			testcase_record_sysfs_file(testcase_t *tc, const char *, const char *);
 extern void			testcase_record_efi_variable(testcase_t *, const char *name, const buffer_t *);
 extern void			testcase_record_efi_application(testcase_t *, const char *partition, const char *application, const buffer_t *);
+extern void			testcase_record_boot_file(testcase_t *, const char *path, const buffer_t *);
 extern void			testcase_record_partition_uuid(testcase_t *, const char *uuid, const char *dev_name);
 extern void			testcase_record_partition_disk(testcase_t *, const char *dev_name, const char *disk_name);
 extern testcase_block_dev_t *	testcase_record_block_dev(testcase_t *, const char *dev_path);
@@ -41,6 +42,7 @@ extern buffer_t *		testcase_playback_efi_variable(testcase_t *, const char *name
 extern buffer_t *		testcase_playback_efi_application(testcase_t *, const char *partition, const char *application);
 extern void			testcase_record_efi_directory(testcase_t *tc, const char *partition, const char *directory, const buffer_t *data);
 extern buffer_t *		testcase_playback_efi_directory(testcase_t *tc, const char *partition, const char *directory);
+extern buffer_t *		testcase_playback_boot_file(testcase_t *, const char *path);
 extern char *			testcase_playback_partition_uuid(testcase_t *, const char *uuid);
 extern char *			testcase_playback_partition_disk(testcase_t *, const char *dev_name);
 extern int			testcase_playback_block_dev(testcase_t *, const char *dev_path);

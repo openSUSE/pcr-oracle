@@ -1028,9 +1028,38 @@ __tpm_event_tag_options_describe(const tpm_parsed_event_t *parsed)
 	return "Kernel command line (measured by the kernel)";
 }
 
+/*
+ * grub passes the kernel the command line it measured, prefixed with BOOT_IMAGE=.
+ * The kernel measures that as a UTF-16 string, including the terminating NUL.
+ */
+static const tpm_evdigest_t *
+__tpm_event_tag_grub_options_rehash(tpm_event_log_rehash_ctx_t *ctx)
+{
+	size_t len = strlen("BOOT_IMAGE=") + strlen(ctx->grub_cmdline) + 1;
+	char *options, *utf16;
+	const tpm_evdigest_t *md = NULL;
+
+	options = malloc(len);
+	utf16 = malloc(2 * len);
+	if (options == NULL || utf16 == NULL)
+		fatal("out of memory\n");
+
+	snprintf(options, len, "BOOT_IMAGE=%s", ctx->grub_cmdline);
+	debug("Measuring kernel command line: %s\n", options);
+	if (__convert_to_utf16le(options, len, utf16, 2 * len))
+		md = digest_compute(ctx->algo, utf16, 2 * len);
+
+	free(options);
+	free(utf16);
+	return md;
+}
+
 static const tpm_evdigest_t *
 __tpm_event_tag_options_rehash(const tpm_event_t *ev, const tpm_parsed_event_t *parsed, tpm_event_log_rehash_ctx_t *ctx)
 {
+	if (ctx->boot_entry == NULL && ctx->grub_cmdline != NULL)
+		return __tpm_event_tag_grub_options_rehash(ctx);
+
 	return __tpm_event_systemd_rehash(ev, parsed, ctx);
 }
 
@@ -1209,6 +1238,8 @@ void
 tpm_event_log_rehash_ctx_destroy(tpm_event_log_rehash_ctx_t *ctx)
 {
 	buffer_free(ctx->sbatlevel);
+	drop_string(&ctx->grub_kernel_path);
+	drop_string(&ctx->grub_cmdline);
 }
 
 void
